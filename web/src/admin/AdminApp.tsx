@@ -4,19 +4,20 @@ import '../styles.css'
 import './admin.css'
 import { AuthError, login, logout, me } from './adminApi'
 import { BotLab } from './BotLab'
+import { ControlRoom } from './ControlRoom'
 import LabView from './LabView'
 import { TerminalPanel } from './TerminalPanel'
 
 applyCssVars()
-type Tab = 'terminal' | 'bots' | 'chart'
-const TABS: { id: Tab; label: string }[] = [{ id: 'terminal', label: 'Terminal' }, { id: 'bots', label: 'Bot lab' }, { id: 'chart', label: 'Chart lab' }]
+type Tab = 'control' | 'terminal' | 'bots' | 'chart'
+const TABS: { id: Tab; label: string }[] = [{ id: 'control', label: 'Control room' }, { id: 'terminal', label: 'Terminal' }, { id: 'bots', label: 'Bot lab' }, { id: 'chart', label: 'Chart lab' }]
 
 /** The back office: sign in, then control what the terminal shows (delay, pairs, ...), train / replay / run bots, and use the
  *  full chart lab (labels, Peek, practice calls). The public terminal at `/` knows nothing about any of this. */
 export default function AdminApp() {
   const [state, setState] = useState<'loading' | 'out' | 'in'>('loading')
   const [user, setUser] = useState('')
-  const [tab, setTabState] = useState<Tab>(() => { try { return (sessionStorage.getItem('admin.tab') as Tab) || 'terminal' } catch { return 'terminal' } })
+  const [tab, setTabState] = useState<Tab>(() => { try { return (sessionStorage.getItem('admin.tab') as Tab) || 'control' } catch { return 'control' } })
   const setTab = (t: Tab) => { setTabState(t); try { sessionStorage.setItem('admin.tab', t) } catch { /* private mode */ } }
 
   useEffect(() => { me().then((r) => { setUser(r.username ?? 'admin'); setState(r.admin ? 'in' : 'out') }).catch(() => setState('out')) }, [])
@@ -35,6 +36,7 @@ export default function AdminApp() {
         <button onClick={() => logout().finally(signedOut)}>Sign out</button>
       </header>
       <div className="admin-body">
+        {tab === 'control' && <ControlRoom onAuth={signedOut} />}
         {tab === 'terminal' && <TerminalPanel onAuth={signedOut} />}
         {tab === 'bots' && <BotLab onAuth={signedOut} />}
         {tab === 'chart' && <LabView />}

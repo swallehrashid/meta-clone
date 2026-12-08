@@ -80,7 +80,7 @@ def test_params_are_validated_and_coerced():
         with pytest.raises(ValueError):
             RandomEntryBot(**bad)
     assert MomentumBreakoutBot(reverse="true").params["reverse"] is True
-    assert set(REGISTRY) == {"random_entry", "momentum_breakout", "forward_teacher", "learned"}
+    assert set(REGISTRY) == {"scalper", "random_entry", "momentum_breakout", "forward_teacher", "learned"}
     with pytest.raises(ValueError):
         make_bot("nope")
     d = RandomEntryBot.describe()

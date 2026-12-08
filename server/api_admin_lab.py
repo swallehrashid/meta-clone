@@ -49,6 +49,7 @@ class ReplayIn(BaseModel):
     date_from: str
     date_to: str
     forward_s: int = 0
+    interval_s: Optional[float] = None      # decision grid in seconds (default: the bot's own)
     limits: Dict[str, Any] = {}
     balance: float = 100_000.0
     note: str = ""
@@ -79,6 +80,7 @@ class LiveIn(BaseModel):
     params: Dict[str, Any] = {}
     symbols: Optional[List[str]] = None
     forward_s: int = 0
+    interval_s: Optional[float] = None      # decide every N seconds (default: the bot's own grid)
     limits: Dict[str, Any] = {}
 
 
@@ -204,14 +206,22 @@ def make_router() -> APIRouter:
                 raise ValueError("forward_s must be between 0 and 3600")
             if bot.needs_forward and body.forward_s <= 0:
                 raise ValueError(f"{bot.name} is a teacher: it needs forward data (set forward_s > 0)")
+            if body.interval_s is not None and not 1 <= body.interval_s <= 3600:
+                raise ValueError("interval_s must be between 1 and 3600 seconds")
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
+
+        def fresh_bot():
+            b = make_bot(body.bot, body.params)
+            if body.interval_s:
+                b.interval_ms = int(round(body.interval_s * 1000))
+            return b
         title = f"{bot.name} {body.date_from}..{body.date_to} " + (f"FORWARD {body.forward_s}s" if body.forward_s else "blind")
 
         def work(progress):
             conn = open_sandbox(str(Path(st.db_path).resolve()))
             try:
-                res = run_replay(st.cfg, conn, make_bot(body.bot, body.params), syms, lo, hi, limits, body.balance, forward_s=body.forward_s,
+                res = run_replay(st.cfg, conn, fresh_bot(), syms, lo, hi, limits, body.balance, forward_s=body.forward_s,
                                  progress=lambda n, tot: progress(f"{n:,} decision steps"))
                 progress("grading against the labels")
                 ev = evaluate(conn, st.cfg, res)
@@ -303,10 +313,23 @@ def make_router() -> APIRouter:
         st = request.app.state
         syms = _syms(st, body.symbols)
         try:
-            st.bots.start(body.bot, body.params, syms, body.limits, now_ms=st.clock(), forward_s=body.forward_s)
+            st.bots.start(body.bot, body.params, syms, body.limits, now_ms=st.clock(), forward_s=body.forward_s, interval_s=body.interval_s)
         except ValueError as e:
             raise HTTPException(409 if "already" in str(e) else 400, str(e)) from None
         return live_status(request)
+
+    @router.get("/live/scorecard")
+    def live_scorecard(request: Request, session_id: Optional[int] = None, minutes: int = 15):
+        """Sessions of the bot on the terminal, each judged (win / right direction / would the lookahead agree), and one session in
+        detail: periods of `minutes` of chart time, its latest trades and open positions."""
+        st = request.app.state
+        if not 1 <= minutes <= 1440:
+            raise HTTPException(400, "minutes must be between 1 and 1440")
+        sc, sessions = st.scorecard, st.bots.sessions(100)
+        sel = next((x for x in sessions if x["id"] == session_id), sessions[0] if sessions else None)
+        return {"sessions": [sc.summary(x) for x in sessions], "session": sc.detail(sel, minutes) if sel else None,
+                "now": {"t_engine_ms": st.engine.t_engine, "delay_s": st.engine.delay_s, "commission_per_lot": st.engine.commission_rt,
+                        "account": st.engine.account()}}
 
     @router.get("/live")
     def live_status(request: Request):

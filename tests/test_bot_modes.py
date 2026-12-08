@@ -192,7 +192,7 @@ def api(mkt, tmp_path):
 def test_bot_api_lifecycle(api):
     c, clock, _ = api
     j = c.get("/api/bot").json()
-    assert not j["running"] and {b["name"] for b in j["available"]} == {"random_entry", "momentum_breakout", "forward_teacher", "learned"} and j["log"] == []
+    assert not j["running"] and {b["name"] for b in j["available"]} == {"scalper", "random_entry", "momentum_breakout", "forward_teacher", "learned"} and j["log"] == []
     assert c.post("/api/bot/start", json={"name": "nope"}).status_code == 400
     assert c.post("/api/bot/start", json={"name": "random_entry", "params": {"p_enter": 7}}).status_code == 400
     assert c.post("/api/bot/start", json={"name": "random_entry", "symbols": ["XXXYYY"]}).status_code == 400

@@ -1,6 +1,7 @@
 """Typed loader for config.yaml. Every tunable lives in the file, never in code."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import List
 
@@ -27,7 +28,7 @@ class CollectorCfg(_Strict):
 class DelayCfg(_Strict):
     default_seconds: int = 300
     presets_seconds: List[int] = [60, 300, 900]
-    min_seconds: int = 1       # /ws/stream refuses less: zero delay is /ws/peek only
+    min_seconds: int = 0       # 0 = the terminal runs on real time (no delay); forward data then has nothing to show
     max_seconds: int = 86400
 
 
@@ -182,7 +183,8 @@ class Config(_Strict):
 
 
 def load_config(path: str | Path | None = None) -> Config:
-    p = Path(path) if path else DEFAULT_CONFIG_PATH
+    # LAB_CONFIG picks another file for every process of the stack (run_stack.py --config sets it), e.g. the real-broker config
+    p = Path(path) if path else Path(os.environ.get("LAB_CONFIG") or DEFAULT_CONFIG_PATH)
     with open(p, "r", encoding="utf-8") as f:
         raw = yaml.safe_load(f)
     return Config.model_validate(raw)

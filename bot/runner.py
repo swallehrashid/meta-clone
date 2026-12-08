@@ -23,6 +23,7 @@ from collector.market_hours import market_open
 from core.candles import CandleCache
 from core.config import Config
 from core.dataview import DataView
+from core.fx import usd_per_quote
 from core.pips import pip_size
 from engine.account import Engine
 from engine.orders import UNSET as ENGINE_UNSET, EngineError
@@ -121,7 +122,7 @@ class BotRunner:
         return self._digits[sym]
 
     def _context(self, t: int) -> Context:
-        views, quotes, digits, fwd = {}, {}, {}, {}
+        views, quotes, digits, fwd, costs = {}, {}, {}, {}, {}
         for s in self.symbols:
             dv = DataView(self.engine.conn, s, t, self.cache, self.cfg.candles.price_side)
             views[s] = GuardedView(dv)
@@ -133,6 +134,7 @@ class BotRunner:
                 fcut = want if self.forward_limit is None else min(want, self.forward_limit())
                 rows = DataView(self.engine.conn, s, max(fcut, t), None, self.cfg.candles.price_side).ticks(t + 1, fcut) if fcut > t else []
                 fwd[s] = ForwardView(rows, self.cfg.candles.price_side, t, self.forward_s, fcut == want and market_open(fcut))
+        costs = self._costs(t)
         acct = self.engine.account()
         mine = [p for p in self.engine.positions_view() if p["source"] == "bot" and p["symbol"] in self.symbols]
         orders = [o for o in self.engine.orders_view() if o["source"] == "bot" and o["kind"] == "open" and o["symbol"] in self.symbols]
@@ -142,7 +144,23 @@ class BotRunner:
             positions=tuple(PositionInfo(p["id"], p["symbol"], p["side"], p["volume"], p["open_price"], p["open_ms"], p["sl"], p["tp"],
                                          p["price"], p["pips"], p["profit"]) for p in mine),
             orders=tuple(OrderInfo(o["id"], o["symbol"], o["side"], o["type"], o["volume"], o["price"], o["sl"], o["tp"]) for o in orders),
-            cfg=self.cfg, _views=views, _digits=digits, _quotes=quotes, forward_s=self.forward_s, _forward=fwd)
+            cfg=self.cfg, _views=views, _digits=digits, _quotes=quotes, forward_s=self.forward_s, _forward=fwd, _costs=costs)
+
+    def _costs(self, t: int) -> Dict[str, float]:
+        """Commission + slippage per round trip, in pips, for each symbol at chart time t."""
+        e, out = self.engine, {}
+        slip = 2 * self.cfg.costs.extra_slippage_pips
+        mid = e._mid_fn(t)
+        for s in self.symbols:
+            if not e.commission_rt:
+                out[s] = slip
+                continue
+            try:
+                pv = self.cfg.costs.contract_size * pip_size(self._digits_of(s)) * usd_per_quote(s, self.cfg.symbol_suffix, mid)
+                out[s] = slip + e.commission_rt / pv
+            except (LookupError, NotImplementedError, ValueError, ZeroDivisionError):
+                out[s] = slip
+        return out
 
     # ------------------------------------------------------------------ risk bookkeeping
     def _update_day_pnl(self, t: int) -> None:

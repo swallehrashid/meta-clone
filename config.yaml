@@ -16,7 +16,7 @@ collector:
 delay:
   default_seconds: 300
   presets_seconds: [60, 300, 900]
-  min_seconds: 1             # /ws/stream refuses less; zero delay exists only as /ws/peek
+  min_seconds: 0             # 0 = no delay: the terminal runs on real time (forward data then has nothing to show)
   max_seconds: 86400
 
 server:

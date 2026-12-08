@@ -20,6 +20,7 @@ class StartIn(BaseModel):
     symbols: Optional[List[str]] = None
     limits: Dict[str, Any] = {}
     forward_s: int = 0                      # > 0: training run, the bot sees that many seconds ahead (orders tagged peeked)
+    interval_s: Optional[float] = None      # decide every N seconds (default: the bot's own grid)
 
 
 class StopIn(BaseModel):
@@ -49,7 +50,7 @@ def make_router() -> APIRouter:
             if bad:
                 raise HTTPException(400, f"unknown symbols {bad}")
         try:
-            st.bots.start(body.name, body.params, syms, body.limits, now_ms=st.clock(), forward_s=body.forward_s)
+            st.bots.start(body.name, body.params, syms, body.limits, now_ms=st.clock(), forward_s=body.forward_s, interval_s=body.interval_s)
             return _full(st.bots)
         except ValueError as e:
             raise HTTPException(400 if "already" not in str(e) else 409, str(e)) from None

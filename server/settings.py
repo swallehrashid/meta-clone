@@ -27,6 +27,7 @@ def defaults(cfg: Config) -> Dict[str, Any]:
         "account_name": "Demo account",
         "server_name": "Lab-Demo",
         "login": 10000001,
+        "commission_per_lot": float(cfg.costs.commission_per_lot_round_trip),   # USD per lot, round trip (raw-spread account)
     }
 
 
@@ -62,6 +63,10 @@ def validate(cfg: Config, patch: Dict[str, Any]) -> Dict[str, Any]:
                 raise ValueError(f"symbols must be a non-empty list from {cfg.symbols}")
         elif k == "login":
             v = int(v)
+        elif k == "commission_per_lot":
+            v = float(v)
+            if not 0 <= v <= 100:
+                raise ValueError("commission_per_lot must be between 0 and 100 (USD per lot, round trip)")
         else:
             v = str(v)[:60]
         out[k] = v

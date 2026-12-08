@@ -28,7 +28,7 @@ export const getScorecard = (): Promise<Scorecard> => fetch('/calls/scorecard').
 // ---- terminal settings (back office) -------------------------------------------------------------
 export interface TerminalSettings {
   delay_s: number; tf: Timeframe; volume: number; show_ask_line: boolean; tz: string; symbols: string[]
-  account_name: string; server_name: string; login: number
+  account_name: string; server_name: string; login: number; commission_per_lot: number
   broker_symbols: Record<string, string>; descriptions: Record<string, string>; timeframes: Timeframe[]
   delay: { min: number; max: number }; all_symbols?: string[]
 }

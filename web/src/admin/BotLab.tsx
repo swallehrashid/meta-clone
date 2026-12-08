@@ -11,7 +11,7 @@ const f = (x: number | null | undefined, d = 2, sign = false) => (x === null || 
 const usd = (x: number | null | undefined) => (x === null || x === undefined ? '–' : `${x < 0 ? '−' : ''}$${Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
 const zTxt = (s?: Stat) => (s && s.z !== null && s.z !== undefined ? `z ${f(s.z, 1, true)}` : 'z –')
 
-function usePoll<T>(fn: () => Promise<T>, ms: number, onAuth: () => void, deps: unknown[] = []): [T | null, () => void] {
+export function usePoll<T>(fn: () => Promise<T>, ms: number, onAuth: () => void, deps: unknown[] = []): [T | null, () => void] {
   const [v, setV] = useState<T | null>(null)
   const tick = useCallback(() => { fn().then(setV).catch((e) => { if (e instanceof AuthError) onAuth() }) }, deps)     // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { tick(); const id = setInterval(tick, ms); return () => clearInterval(id) }, [tick, ms])
@@ -19,7 +19,7 @@ function usePoll<T>(fn: () => Promise<T>, ms: number, onAuth: () => void, deps: 
 }
 
 // ---------------------------------------------------------------------------------------------------- shared form pieces
-function ParamForm({ info, text, onChange, models }: { info: BotInfo; text: ParamText; onChange: (t: ParamText) => void; models: ModelRow[] }) {
+export function ParamForm({ info, text, onChange, models }: { info: BotInfo; text: ParamText; onChange: (t: ParamText) => void; models: ModelRow[] }) {
   return (
     <div className="grid">
       {Object.entries(info.params).map(([k, s]) => (

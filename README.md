@@ -69,8 +69,25 @@ Every button does something - `e2e/terminal.mjs` taps all of them, one by one, a
 Settings live on the device (localStorage); the delay, the tradable pairs and the account stay on the server. News, calendar and
 community have no data source in the lab and say so. The phone's back button closes the top-most sheet, menu or page.
 
+## The control room (`/admin` → Control room, the default tab)
+One page that drives the terminal while it keeps running; the terminal only follows.
+* **Market feed** — the delay (Live = 0 s, 5 s … 5 m, or any value) and the commission per lot (raw-spread account).
+* **Bot on the terminal** — which bot, which pair, **decide every N seconds**, and **Blind / Lookahead N s**. Lookahead needs a delay of
+  at least N + 2 s (the delay hides the future it looks at; 2 s lets the newest ticks arrive) — the page offers to set it.
+  `scalper` is the bot built for this: with lookahead it trades only what the next `hold_s` seconds confirm (after spread + commission);
+  blind it takes the same kind of trade from its own signal (momentum / fade / random).
+* **Scorecard** — every bot trade is judged when it closes: *win* (net > 0), *right direction* (price moved its way, before costs) and
+  *lookahead agreed* (would the lookahead rule have taken the same side then?), per 5 / 15 / 30 / 60-minute period of chart time.
+* **Sessions** — one bot under one set of conditions. Changing the delay or the commission while a bot runs starts a new session, so
+  lookahead vs blind and delay vs delay can be compared side by side.
+
+### Real ticks from the ThinkMarkets demo (Windows)
+Keep the MT5 terminal open and logged in, then `python run_stack.py --config config.thinkmarkets.yaml`. That config quotes `EURUSD`
+(the broker's `EURUSDx`) and keeps its ticks in `data/ticks_thinkmarkets.db`, apart from the simulated history. About 40 bytes per tick
+on disk: roughly 2–8 MB per trading day for EURUSD.
+
 ## The back office (`/admin`)
-* **Terminal** — delay (presets or `90s`, `7m`, `1h`), default timeframe, one-click lot size, server time zone, Ask line on/off, which pairs
+* **Terminal** — delay (presets or `90s`, `7m`, `1h`, or 0 for real time), default timeframe, one-click lot size, server time zone, Ask line on/off, which pairs
   are quoted, the account label, reset of the paper account. Saved server-side; the terminal follows within seconds, without a reload.
   *Lengthening* the delay pauses trading until the chart catches up with the account clock (the account never moves backwards).
 * **Bot lab** — see below. **Chart lab** — the original lab (Peek, labels, calls, report link). All of it, `/report`, `/labels`, `/calls`,

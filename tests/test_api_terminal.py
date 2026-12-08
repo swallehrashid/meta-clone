@@ -115,7 +115,7 @@ def test_the_terminal_reads_its_settings_from_the_server_and_only_the_admin_can_
     c, _, _ = open_api
     s = c.get("/api/terminal").json()
     assert s["delay_s"] == 300 and s["tf"] == "M1" and s["volume"] == 0.1 and s["show_ask_line"] is True
-    assert s["symbols"] == ["EURUSD", "EURJPY"] and s["descriptions"]["EURUSD"] == "Euro vs US Dollar" and s["delay"]["min"] == 1
+    assert s["symbols"] == ["EURUSD", "EURJPY"] and s["descriptions"]["EURUSD"] == "Euro vs US Dollar" and s["delay"]["min"] == 0
     r = c.put("/api/admin/terminal", json={"delay_s": 60, "tf": "M5", "volume": 0.25, "show_ask_line": False, "tz": "UTC", "symbols": ["EURUSD"]})
     assert r.status_code == 200, r.text
     s = c.get("/api/terminal").json()
@@ -123,7 +123,7 @@ def test_the_terminal_reads_its_settings_from_the_server_and_only_the_admin_can_
     assert c.app.state.engine.delay_s == 60                                      # the paper account's clock follows the terminal's delay
 
 
-@pytest.mark.parametrize("bad", [{"delay_s": 0}, {"delay_s": 10**9}, {"delay_s": "x"}, {"tf": "D2"}, {"volume": 0}, {"volume": 1000},
+@pytest.mark.parametrize("bad", [{"delay_s": -1}, {"delay_s": 10**9}, {"delay_s": "x"}, {"tf": "D2"}, {"volume": 0}, {"volume": 1000},
                                  {"symbols": []}, {"symbols": ["XAUUSD"]}, {"tz": "Mars/Base"}, {"nope": 1}])
 def test_bad_terminal_settings_are_refused_and_change_nothing(open_api, bad):
     c, _, _ = open_api
@@ -274,7 +274,7 @@ def test_live_forward_is_capped_by_the_delay_and_trades_are_tagged(open_api):
     r = c.post("/api/admin/lab/live", json={"bot": "forward_teacher", "symbols": ["EURUSD", "EURJPY"], "forward_s": 60})
     assert r.status_code == 200, r.text
     j = r.json()
-    assert j["running"] and j["bot"]["forward_s"] == 60 and any("FORWARD" in x["detail"] for x in j["log"])
+    assert j["running"] and j["bot"]["forward_s"] == 60 and any("LOOKAHEAD" in x["detail"] for x in j["log"])
     assert c.post("/api/admin/lab/live", json={"bot": "random_entry"}).status_code == 409                        # one bot at a time
     for _ in range(6):                                                                                            # let chart time pass
         clock.t += 30_000

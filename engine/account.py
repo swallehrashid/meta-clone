@@ -109,6 +109,10 @@ class _Snap:
 class Engine:
     def __init__(self, cfg: Config, conn: sqlite3.Connection, lock: Optional[threading.RLock] = None):
         self.cfg, self.conn, self.e = cfg, conn, cfg.engine
+        # commission per lot, round trip, in USD. Starts at the config value; the back office may change it while running
+        # (a raw-spread account: near-zero spread + commission). It applies to fills from then on; a position open during a change
+        # paid the old half at its open and pays the new half at its close (the deal records the new round-trip rate).
+        self.commission_rt = float(cfg.costs.commission_per_lot_round_trip)
         self.lock = lock or threading.RLock()
         ensure_schema(conn)
         self._insts: Dict[str, pnl.Instrument] = {}
@@ -234,7 +238,7 @@ class Engine:
                        order.source, order.peeked, order.session_id, order.comment)
         self.positions[pos.id] = pos
         self._dirty = True
-        self.balance -= self.cfg.costs.commission_per_lot_round_trip / 2 * order.volume
+        self.balance -= self.commission_rt / 2 * order.volume
         order.status, order.position_id = "filled", pos.id
         self._save_pos(pos); self._save_order(order)
         self.orders.pop(order.id, None)
@@ -247,7 +251,7 @@ class Engine:
         px = fills.exit_price(pos.side, bid, ask, self.cfg.costs.extra_slippage_pips, inst.pip)
         uq = usd_per_quote(pos.symbol, self.cfg.symbol_suffix, self._mid_fn(t_ms))
         gross = pnl.gross_usd(inst, pos.side, volume, pos.open_price, px, uq)
-        comm_rt = self.cfg.costs.commission_per_lot_round_trip * volume
+        comm_rt = self.commission_rt * volume
         pv = pnl.pip_value_usd_per_lot(inst, uq) * volume
         pips = pnl.pips(inst, pos.side, pos.open_price, px)
         net = gross - comm_rt
@@ -575,7 +579,7 @@ class Engine:
                 d = p.to_dict()
                 d.update(price=None if m is None else m[0], pips=None if m is None else m[1],
                          profit=None if m is None else m[2], margin=self._margin_of(p, t, snap),
-                         commission=self.cfg.costs.commission_per_lot_round_trip * p.volume)
+                         commission=self.commission_rt * p.volume)
                 out.append(d)
             return out
 
@@ -593,6 +597,20 @@ class Engine:
     def history(self, limit: int = 100) -> List[dict]:
         with self.lock:
             rows = self.conn.execute(f"SELECT {','.join(DEAL_COLS)} FROM acct_deals ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+            return [dict(zip(DEAL_COLS, r)) for r in rows]
+
+    def deals_between(self, t_from_ms: int, t_to_ms: Optional[int] = None, source: Optional[str] = None, limit: int = 20000) -> List[dict]:
+        """Closed deals whose position OPENED in [t_from_ms, t_to_ms) (open-ended when t_to_ms is None), oldest first."""
+        q = f"SELECT {','.join(DEAL_COLS)} FROM acct_deals WHERE open_ms >= ?"
+        args: list = [t_from_ms]
+        if t_to_ms is not None:
+            q += " AND open_ms < ?"
+            args.append(t_to_ms)
+        if source is not None:
+            q += " AND source = ?"
+            args.append(source)
+        with self.lock:
+            rows = self.conn.execute(q + " ORDER BY open_ms, id LIMIT ?", (*args, limit)).fetchall()
             return [dict(zip(DEAL_COLS, r)) for r in rows]
 
     def equity_curve(self, since_ms: int = 0, limit: int = 5000) -> List[dict]:

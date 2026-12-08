@@ -61,12 +61,18 @@ def test_invalid_requests_get_clear_errors(api):
     assert state(c)["positions"] == []
 
 
-def test_trading_is_only_possible_on_a_delayed_chart(api):
+def test_the_delay_must_be_within_the_configured_range(api):
     c, _, _ = api
-    for d in (0, -5, 10**9):
+    for d in (-5, 10**9):
         assert order(c, delay=d).status_code == 400
         assert c.get("/api/trade/state", params={"delay": d}).status_code == 400
     assert order(c, delay=60).status_code == 200
+
+
+def test_zero_delay_trades_on_real_time(api):
+    """delay.min_seconds is 0: the back office may run the terminal on real time (the forward-test condition)."""
+    c, _, _ = api
+    assert order(c, delay=0).status_code == 200
 
 
 def test_increasing_the_delay_pauses_trading_until_the_chart_catches_up(api):

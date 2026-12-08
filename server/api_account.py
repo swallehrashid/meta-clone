@@ -216,6 +216,7 @@ def make_router() -> APIRouter:
             raise HTTPException(400, "resetting wipes all positions, history and the equity curve: send confirm=true")
         st = request.app.state
         st.engine.reset(body.balance, body.leverage)
+        st.bots.after_reset()
         return _snapshot(st)
 
     return router

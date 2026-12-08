@@ -19,6 +19,7 @@ import asyncio
 from engine.account import Engine
 from core import db
 from bot.live import BotManager
+from bot.scorecard import Scorecard
 from server import api_account, api_admin_lab, api_bot, api_calls, api_labels, api_reports, api_terminal, peek, settings, stream
 from server.auth import AdminAuth, require_admin
 
@@ -39,7 +40,9 @@ def create_app(cfg: Optional[Config] = None, db_path: Optional[str | Path] = Non
         app.state.engine = Engine(cfg, db.connect(app.state.db_path, check_same_thread=False))
         c = db.connect(app.state.db_path)
         try:
-            app.state.engine.set_delay(settings.load(cfg, c)["delay_s"])     # the back office decides how far behind the terminal runs
+            saved = settings.load(cfg, c)
+            app.state.engine.set_delay(saved["delay_s"])                        # the back office decides how far behind the terminal runs
+            app.state.engine.commission_rt = saved["commission_per_lot"]        # ... and what a lot costs in commission
         finally:
             c.close()
         if require_admin_login:
@@ -48,6 +51,7 @@ def create_app(cfg: Optional[Config] = None, db_path: Optional[str | Path] = Non
                 print(f"\n  ADMIN LOGIN for /admin  ->  username: {app.state.auth.username}   password: {app.state.auth.created_password}"
                       "\n  (shown once; change it with: python -m tools.set_admin_password)\n", flush=True)
         app.state.bots = BotManager(cfg, app.state.engine, app.state.clock)          # resumes a bot that was running before a restart
+        app.state.scorecard = Scorecard(cfg, app.state.engine)
         task = asyncio.create_task(api_account.run_clock(app, cfg.engine.advance_interval_s if clock_interval is None else clock_interval))
         try:
             yield

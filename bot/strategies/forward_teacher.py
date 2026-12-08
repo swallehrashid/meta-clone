@@ -17,8 +17,10 @@ from bot.interface import Action, Bot, Close, Context, ForwardView, Open, ParamS
 
 
 def teacher_signal(q: Quote, fwd: ForwardView, pip: float, hold_s: float, min_edge_pips: float, tp_fraction: float,
-                   sl_buffer_pips: float) -> Optional[dict]:
-    """The teacher's decision from the quote now and the ticks that follow. A pure function: also used to build training data."""
+                   sl_buffer_pips: float, cost_pips: float = 0.0) -> Optional[dict]:
+    """The teacher's decision from the quote now and the ticks that follow. A pure function: also used to build training data.
+    `cost_pips` (commission + slippage, round trip) is taken off both sides' outcome, so with a raw-spread account the teacher
+    only trades moves that pay after the commission too."""
     if fwd is None or not fwd.complete:
         return None
     ex = fwd.extremes(hold_s)
@@ -27,8 +29,8 @@ def teacher_signal(q: Quote, fwd: ForwardView, pip: float, hold_s: float, min_ed
         return None
     lo_bid, hi_bid, lo_ask, hi_ask = ex
     end_bid, end_ask = end
-    buy_net = (end_bid - q.ask) / pip                    # buy at the ask now, close at the bid at the end of the window
-    sell_net = (q.bid - end_ask) / pip
+    buy_net = (end_bid - q.ask) / pip - cost_pips        # buy at the ask now, close at the bid at the end of the window
+    sell_net = (q.bid - end_ask) / pip - cost_pips
     if max(buy_net, sell_net) < min_edge_pips:
         return None
     if buy_net >= sell_net:
@@ -67,7 +69,8 @@ class ForwardTeacherBot(Bot):
                 continue
             if p["max_spread_pips"] and q.spread_pips > p["max_spread_pips"]:
                 continue
-            sig = teacher_signal(q, fwd, ctx.pip(sym), min(p["hold_s"], fwd.horizon_s), p["min_edge_pips"], p["tp_fraction"], p["sl_buffer_pips"])
+            sig = teacher_signal(q, fwd, ctx.pip(sym), min(p["hold_s"], fwd.horizon_s), p["min_edge_pips"], p["tp_fraction"], p["sl_buffer_pips"],
+                                 ctx.cost_pips(sym))
             if sig:
                 out.append(Open(sym, sig["side"], p["volume"], sl_pips=sig["sl_pips"], tp_pips=sig["tp_pips"],
                                 comment=f"teacher {sig['net_pips']:+.1f}p"))

@@ -19,7 +19,7 @@ MAY_QUERY_TICKS = {
 
 
 def rel(p):
-    return str(p.relative_to(ROOT))
+    return p.relative_to(ROOT).as_posix()          # "core/db.py" on every OS (Windows paths use backslashes)
 
 
 def imports(path):

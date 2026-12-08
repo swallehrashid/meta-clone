@@ -53,8 +53,8 @@ export interface ReplayResult {
 export interface RunFull extends Omit<RunRow, 'summary'> { result: (ReplayResult & TrainResult) | null }
 export interface ModelRow { name: string; trained_on?: string; suggested_threshold?: number; validation_auc_direction?: number | null; forward_s?: number; symbols?: string[] }
 export interface LiveStatus {
-  running: boolean; halted: boolean; terminal_delay_s: number
-  bot: { name: string; params: Record<string, unknown>; symbols: string[]; forward_s?: number } | null
+  running: boolean; halted: boolean; terminal_delay_s: number; session_id: number | null; ingest_margin_s: number
+  bot: { name: string; params: Record<string, unknown>; symbols: string[]; forward_s?: number; interval_s?: number } | null
   stats?: { steps: number; opened: number; closed_by_bot: number; rejected: number; errors: number; halt_reason: string }
   log: { id: number; t_ms: number; kind: string; detail: string }[]
   account: { balance: number; equity: number }
@@ -70,6 +70,31 @@ export const labReplay = (b: unknown) => call<{ id: number }>('/api/admin/lab/re
 export const labTrain = (b: unknown) => call<{ id: number }>('/api/admin/lab/train', body('POST', b))
 export const labModels = () => call<{ models: ModelRow[] }>('/api/admin/lab/models')
 export const labDeleteModel = (n: string) => call('/api/admin/lab/models/' + encodeURIComponent(n), { method: 'DELETE' })
+export interface Totals {
+  trades: number; wins: number; win_pct: number | null; right: number; right_pct: number | null; judged: number; agree: number
+  agree_pct: number | null; opposite: number; none: number; net_usd: number; net_pips: number; avg_net_pips: number | null; buys: number; sells: number
+}
+export interface Period extends Totals { start_ms: number; end_ms: number; cum_usd: number }
+export interface Judged {
+  id: number; symbol: string; side: 'buy' | 'sell'; volume: number; open_ms: number; close_ms: number; open_price: number; close_price: number
+  net: number; net_pips: number; pips: number; reason: string; peeked: boolean; duration_s: number; mid_move_pips: number; right: boolean
+  lookahead: 'agree' | 'opposite' | 'none' | null; lookahead_net_pips: number | null
+}
+export interface SessionRow {
+  id: number; started_ms: number; stopped_ms: number | null; delay_s: number; commission_per_lot: number; end_reason: string | null
+  config: { name: string; params: Record<string, number | string | boolean>; symbols: string[]; forward_s: number; interval_s?: number }
+  totals: Totals
+}
+export interface SessionDetail extends SessionRow {
+  periods: Period[]; period_minutes: number; trades: Judged[]; unrealized_usd: number; curve: { t_ms: number; cum_usd: number }[]
+  open_positions: { id: number; symbol: string; side: string; volume: number; open_price: number; open_ms: number; profit: number | null; pips: number | null }[]
+}
+export interface Scorecard {
+  sessions: SessionRow[]; session: SessionDetail | null
+  now: { t_engine_ms: number; delay_s: number; commission_per_lot: number; account: { balance: number; equity: number; unrealized: number } }
+}
+export const labScorecard = (sessionId: number | null, minutes: number) =>
+  call<Scorecard>(`/api/admin/lab/live/scorecard?minutes=${minutes}${sessionId === null ? '' : `&session_id=${sessionId}`}`)
 export const labLive = () => call<LiveStatus>('/api/admin/lab/live')
 export const labStartLive = (b: unknown) => call<LiveStatus>('/api/admin/lab/live', body('POST', b))
 export const labStopLive = (closePositions: boolean) => call('/api/bot/stop', body('POST', { close_positions: closePositions }))

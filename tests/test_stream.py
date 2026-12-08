@@ -133,7 +133,7 @@ def test_switch_timeframe_and_symbols_midstream(env):
 
 
 # ---------------------------------------------------------------- validation
-@pytest.mark.parametrize("q", ["symbols=EURUSD&delay=0", "symbols=EURUSD&delay=-5",
+@pytest.mark.parametrize("q", ["symbols=EURUSD&delay=-1", "symbols=EURUSD&delay=-5",
                                "symbols=EURUSD&delay=99999999", "symbols=NOPE&delay=300",
                                "symbols=EURUSD&delay=300&tf=W1", "symbols=&delay=300"])
 def test_bad_requests_are_refused(env, q):
@@ -143,11 +143,12 @@ def test_bad_requests_are_refused(env, q):
             pass
 
 
-def test_zero_delay_cannot_be_set_on_the_normal_stream(env):
+def test_a_negative_delay_cannot_be_set_on_the_normal_stream(env):
+    """0 is allowed (delay.min_seconds = 0: real time, the forward-test condition); below it is not."""
     client, _, _ = env
     with client.websocket_connect("/ws/stream?symbols=EURUSD&delay=300") as ws:
         backfills(ws, 1)
-        ws.send_json({"type": "set_delay", "delay": 0})
+        ws.send_json({"type": "set_delay", "delay": -1})
         m, _ = recv_until(ws, lambda x: x["type"] == "error")
         assert "delay" in m["message"]
         # the session keeps working at the old delay

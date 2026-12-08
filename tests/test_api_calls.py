@@ -39,7 +39,7 @@ def test_call_is_stored_at_the_delayed_time_and_cannot_be_backdated(env):
     assert row == ("EURUSD", clock.t - 300_000, "buy", 0)
 
 
-@pytest.mark.parametrize("body,code", [({"direction": "up"}, 400), ({"delay": 0}, 400),
+@pytest.mark.parametrize("body,code", [({"direction": "up"}, 400), ({"delay": -0.5}, 400),
                                        ({"delay": -3}, 400), ({"delay": 10**9}, 400),
                                        ({"symbol": "NOPE"}, 404)])
 def test_bad_calls_are_refused(env, body, code):

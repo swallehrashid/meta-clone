@@ -156,8 +156,14 @@ def make_router() -> APIRouter:
                 raise HTTPException(400, str(e)) from None
         finally:
             conn.close()
-        if "delay_s" in body:
+        if "commission_per_lot" in body:
+            with st.engine.lock:
+                st.engine.commission_rt = new["commission_per_lot"]
+        if "delay_s" in body and new["delay_s"] != st.engine.delay_s:
             st.engine.set_delay(new["delay_s"])          # the paper account's clock follows the terminal's delay
+            st.bots.on_settings_change()                 # a running bot starts a new session: results stay comparable per delay
+        elif "commission_per_lot" in body:
+            st.bots.on_settings_change()
         return {**public_view(st), "all_symbols": st.cfg.symbols}
 
     return router

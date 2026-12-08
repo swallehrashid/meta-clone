@@ -8,8 +8,9 @@ from bot.strategies.forward_teacher import ForwardTeacherBot
 from bot.strategies.learned import LearnedBot
 from bot.strategies.momentum import MomentumBreakoutBot
 from bot.strategies.random_entry import RandomEntryBot
+from bot.strategies.scalper import ScalperBot
 
-REGISTRY: Dict[str, Type[Bot]] = {c.name: c for c in (RandomEntryBot, MomentumBreakoutBot, ForwardTeacherBot, LearnedBot)}
+REGISTRY: Dict[str, Type[Bot]] = {c.name: c for c in (ScalperBot, RandomEntryBot, MomentumBreakoutBot, ForwardTeacherBot, LearnedBot)}
 
 
 def make_bot(name: str, params: dict | None = None) -> Bot:

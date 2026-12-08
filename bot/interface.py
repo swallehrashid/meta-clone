@@ -243,6 +243,11 @@ class Context:
     _quotes: Dict[str, Optional[Quote]] = field(repr=False, default_factory=dict)
     forward_s: int = 0                                            # 0 = blind (the normal case)
     _forward: Dict[str, "ForwardView"] = field(repr=False, default_factory=dict)
+    _costs: Dict[str, float] = field(repr=False, default_factory=dict)
+
+    def cost_pips(self, symbol: str) -> float:
+        """Round-trip costs on top of the spread, in pips: commission (per lot, converted at this instant) + slippage on both fills."""
+        return self._costs.get(symbol, 0.0)
 
     def forward(self, symbol: str) -> Optional["ForwardView"]:
         """The next `forward_s` seconds of this symbol, or None when this run is blind. Training / analysis runs only."""

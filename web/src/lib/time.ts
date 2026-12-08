@@ -56,6 +56,7 @@ export function parseDelay(text: string, min = 1, max = 86400): number | null {
 
 /** 60 -> "1m", 300 -> "5m", 90 -> "90s", 5400 -> "1.5h" */
 export function formatDelay(sec: number): string {
+  if (sec === 0) return '0s'
   if (sec % 3600 === 0) return `${sec / 3600}h`
   if (sec % 60 === 0) return `${sec / 60}m`
   if (sec < 60) return `${sec}s`
